@@ -739,6 +739,27 @@ impl Controls {
     }
 }
 
+/// Whether a main-menu text field is focused, i.e. whether the Android soft
+/// keyboard (IME) should be shown. Username and password live on the
+/// credentials prompt shown while connecting, not on the login banner.
+///
+/// Deliberately compiled on all platforms (where it is unused) so that
+/// renaming or removing a text field fails desktop CI instead of only
+/// surfacing in the Android release build, which is the only place the
+/// `target_os = "android"` call site compiles.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn screen_wants_ime(screen: &Screen) -> bool {
+    match screen {
+        Screen::Login { screen, .. } => screen.banner.server.is_focused(),
+        Screen::Connecting {
+            screen,
+            connection_state: ConnectionState::CredentialsPrompt { .. },
+            ..
+        } => screen.credentials.is_input_focused(),
+        _ => false,
+    }
+}
+
 pub struct MainMenuUi {
     ui: Ui,
     // TODO: re add this
@@ -894,14 +915,7 @@ impl MainMenuUi {
         // focus changes so the keyboard isn't needlessly re-requested every frame.
         #[cfg(target_os = "android")]
         {
-            let ime_wanted = match &self.controls.screen {
-                Screen::Login { screen, .. } => {
-                    screen.banner.username.is_focused()
-                        || screen.banner.password.is_focused()
-                        || screen.banner.server.is_focused()
-                },
-                _ => false,
-            };
+            let ime_wanted = screen_wants_ime(&self.controls.screen);
             if ime_wanted != self.ime_allowed {
                 self.ime_allowed = ime_wanted;
                 global_state.window.window().set_ime_allowed(ime_wanted);

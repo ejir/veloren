@@ -199,4 +199,11 @@ impl Prompt {
             self.focus_username();
         }
     }
+
+    /// Whether the username or password field has keyboard focus. Used by
+    /// the Android soft-keyboard (IME) tracking in the main menu UI.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub(super) fn is_input_focused(&self) -> bool {
+        self.username.is_focused() || self.password.is_focused()
+    }
 }
